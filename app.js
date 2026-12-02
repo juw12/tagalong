@@ -1,4 +1,5 @@
-/* Tagalong UI. State lives in localStorage; nothing is sent anywhere. */
+/* Tagalong UI. State lives in localStorage. Nothing is sent anywhere unless you turn on live sync for a trip
+   or open the link of a Telegram bot that keeps your group's trips (bot.js). */
 (function () {
   "use strict";
   const C = window.Core;
@@ -43,6 +44,7 @@
     save();
     render();
     syncRooms();
+    botQueue();
     if (undoText) {
       toast(undoText, () => {
         state.trips = JSON.parse(before);
@@ -94,6 +96,7 @@
   function route() {
     const hash = location.hash.replace(/^#\/?/, "");
     if (hash.startsWith("join=")) return { view: "join", payload: hash.slice(5) };
+    if (hash.startsWith("bot=")) return { view: "bot", payload: hash.slice(4) };
     const parts = hash.split("/");
     if (parts[0] === "t" && findTrip(parts[1])) return { view: "trip", trip: findTrip(parts[1]), tab: TABS.includes(parts[2]) ? parts[2] : "plan" };
     if (parts[0] === "passport") return { view: "passport" };
@@ -103,6 +106,7 @@
   function render() {
     const current = route();
     if (current.view === "join") return void join(current.payload);
+    if (current.view === "bot") return void botJoin(current.payload);
     const dark = document.documentElement.dataset.theme === "dark";
     const nav = (href, label, active) => `<a href="${href}"${active ? ' aria-current="page"' : ""}>${label}</a>`;
     const body = current.view === "trip" ? viewTrip(current.trip, current.tab) : current.view === "passport" ? viewPassport() : viewHome();
@@ -162,7 +166,7 @@
     const image = photo(trip);
     return `<a class="tag${trip.end && trip.end < today() ? " done" : ""}" href="#/t/${trip.id}/plan">
       ${image ? `<img class="tag-photo" src="${image}" alt="">` : ""}
-      <span class="tag-status">${esc(statusOf(trip))}</span>
+      <span class="tag-status">${esc(statusOf(trip))}${botInfo(trip) ? " · Telegram" : ""}</span>
       <h3>${esc(trip.name)}</h3>
       <span class="tag-line">${esc(placeOf(trip) || "Somewhere")}</span>
       <span class="tag-line">${esc(fmtRange(trip))}</span>
@@ -175,7 +179,7 @@
     const ahead = state.trips.filter((trip) => !trip.end || trip.end >= now).sort((a, b) => (a.start || "9") < (b.start || "9") ? -1 : 1);
     const done = state.trips.filter((trip) => trip.end && trip.end < now).sort((a, b) => (a.end < b.end ? 1 : -1));
     if (!state.trips.length) {
-      return `<section class="hero">
+      return `${botStrip()}<section class="hero">
         <div class="hero-copy">
           <p class="eyebrow">Group trips without the group-chat mess</p>
           <h1>One link. Everyone's in.</h1>
@@ -206,7 +210,7 @@
         </ol>
       </section>`;
     }
-    return `<div class="page-head">
+    return `${botStrip()}<div class="page-head">
         <h1>Trips</h1>
         <div class="row">
           <button class="btn primary" data-act="new-trip">New trip</button>
@@ -229,13 +233,15 @@
     return `<div class="trip-head${image ? " has-photo" : ""}"${image ? ` style="background-image:linear-gradient(rgba(20,18,14,.35),rgba(20,18,14,.78)),url(${image})"` : ""}>
         <p class="eyebrow">${esc(statusOf(trip))}</p>
         <h1>${esc(trip.name)}</h1>
-        <p class="sub">${esc([fmtRange(trip), placeOf(trip), plural(people(trip).length, "person").replace("persons", "people")].filter(Boolean).join(" · "))}</p>
+        <p class="sub">${esc([fmtRange(trip), placeOf(trip), botInfo(trip) ? "budget for " + botInfo(trip).people : plural(people(trip).length, "person").replace("persons", "people")].filter(Boolean).join(" · "))}</p>
         <div class="trip-actions">
           <button class="btn small invite" data-act="invite">Invite</button>
           ${trip.live && trip.live.key ? `<span class="live-pill" data-live-status="${trip.id}">${esc(liveText(trip))}</span>` : ""}
           ${trip.locked ? `<span class="live-pill">Plan locked</span>` : ""}
+          ${botInfo(trip) ? `<span class="live-pill" data-bot-status>${esc(botText())}</span>` : ""}
         </div>
       </div>
+      ${botInfo(trip) ? botPanel(trip, tab) : ""}
       <nav class="tabs" aria-label="Trip sections">
         ${TABS.map((name) => `<a href="#/t/${trip.id}/${name}"${name === tab ? ' aria-current="page"' : ""}${name === "ideas" ? ' data-drop-day=""' : ""}>${labels[name]}</a>`).join("")}
       </nav>
@@ -889,6 +895,7 @@
     "clear-sample": () => mutate(() => (state.trips = state.trips.filter((trip) => !trip.sample)), "Sample trips removed."),
     "delete-trip"() {
       const trip = route().trip;
+      if (botInfo(trip)) return void actions["bot-drop"]();
       mutate(() => (state.trips = state.trips.filter((other) => other !== trip)), "Deleted " + trip.name + ".");
       location.hash = "#/";
     },
@@ -1513,6 +1520,302 @@
 
   /* ---------- events ---------- */
 
+
+  /* ---------- a Telegram holiday bot's trips (bot.js) ---------- */
+
+  const bot = { busy: false, again: false, waiting: [], sent: {}, timer: 0, open: null };
+  const botLinked = () => Boolean(state.bot && state.bot.link);
+  const botInfo = (trip) => (botLinked() && trip && state.bot.info ? state.bot.info[trip.id] : null) || null;
+  const rp = (amount) => BotLink.money(amount, "IDR");
+  function botText() {
+    if (!botLinked()) return "";
+    if (bot.busy) return "Telegram, syncing";
+    if (state.bot.problem) return navigator.onLine === false ? "Telegram, offline" : "Telegram, not synced";
+    return "Telegram, in sync";
+  }
+  function paintBot() {
+    for (const el of document.querySelectorAll("[data-bot-status]")) el.textContent = botText();
+  }
+  /* The strip on the first page: that a bot is linked, when it last answered, and what can be done about it. */
+  function botStrip() {
+    if (!botLinked()) return "";
+    const at = state.bot.at ? new Date(state.bot.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    const count = Object.keys(state.bot.info || {}).length;
+    return `<section class="bot-strip" aria-label="Telegram bot">
+      <p><strong data-bot-status>${esc(botText())}</strong> · ${esc(plural(count, "trip"))} from the bot at ${esc(state.bot.link.host)}${at ? " · last answer " + esc(at) : ""}
+        ${state.bot.problem ? `<br><span class="bot-problem">${esc(state.bot.problem)}</span>` : ""}</p>
+      <div class="row">
+        <button class="btn small primary" data-act="bot-new">Ask the bot for a trip</button>
+        <button class="btn small" data-act="bot-sync">Sync now</button>
+        <button class="btn small" data-act="bot-unlink">Unlink</button>
+      </div>
+    </section>`;
+  }
+  /* Under the head of a bot's trip: what is saved, and what the bot counts with. Open on the Money tab. */
+  function botPanel(trip, tab) {
+    const info = botInfo(trip);
+    const share = info.total > 0 ? Math.min(1, Math.max(0, info.saved / info.total)) : 0;
+    const figures = info.figures || {};
+    const open = bot.open === null ? tab === "money" : bot.open;
+    const facts = [
+      info.month ? BotLink.monthLabel(info.month) : "No month yet",
+      figures.daysToGo > 0 ? plural(figures.daysToGo, "day") + " to go" : "",
+      figures.monthly > 0 ? rp(figures.monthly) + " a month to get there" : figures.left > 0 ? rp(figures.left) + " still to save" : "Paid for",
+      figures.behind ? "behind: " + rp(figures.due) + " should be there by now" : "",
+    ].filter(Boolean);
+    const step = (act, label, value, least, most) => `<div class="bot-step"><span>${label}</span>
+        <button class="btn small" data-act="${act}" data-by="-1" aria-label="One ${label.toLowerCase().replace(/s$/, "")} fewer"${value <= least || info.locked ? " disabled" : ""}>−</button>
+        <b>${value}</b>
+        <button class="btn small" data-act="${act}" data-by="1" aria-label="One ${label.toLowerCase().replace(/s$/, "")} more"${value >= most || info.locked ? " disabled" : ""}>+</button></div>`;
+    const kinds = (state.bot.kinds || []).map((kind) => `<button class="btn small${kind.key === info.kind ? " primary" : ""}" data-act="bot-kind" data-kind="${esc(kind.key)}" aria-pressed="${kind.key === info.kind}">${esc(kind.name)}</button>`).join("");
+    const ways = (info.ways || []).map((way) => `<button class="btn small${way.style === info.style ? " primary" : ""}" data-act="bot-style" data-style="${esc(way.style)}" aria-pressed="${way.style === info.style}"${info.locked ? " disabled" : ""}>${esc(way.style[0].toUpperCase() + way.style.slice(1))} ${esc(rp(way.total))}</button>`).join("");
+    return `<section class="bot-panel" aria-label="Budget from the Telegram bot">
+      <div class="bot-top">
+        <div class="bot-sum"><strong>${esc(rp(info.saved))}</strong> saved of ${esc(rp(info.total))} · ${Math.round(share * 100)}%</div>
+        <div class="row">
+          ${info.locked ? "" : `<button class="btn small primary" data-act="bot-saved">Add money saved</button>`}
+          <button class="btn small" data-act="bot-toggle" aria-expanded="${open}">${open ? "Hide the budget" : "Budget and options"}</button>
+        </div>
+      </div>
+      <div class="bot-bar" role="img" aria-label="${Math.round(share * 100)} percent saved"><i style="width:${(share * 100).toFixed(1)}%"></i></div>
+      <p class="note small">${esc(facts.join(" · "))}${info.people > 1 ? " · " + esc(rp(info.each)) + " each" : ""}</p>
+      ${open ? `<div class="bot-more">
+        ${info.locked ? `<p class="note small">This trip comes from Gajian's Travel plans: its figures are changed there.</p>` : `<div class="bot-steps">${step("bot-people", "People", info.people, 1, 8)}${step("bot-days", "Days", info.days, 1, 60)}</div>`}
+        ${ways ? `<p class="bot-label">How to do it</p><div class="row wrap">${ways}</div>` : ""}
+        ${kinds && info.placeName ? `<p class="bot-label">What it is for (the bot plans the days for it)</p><div class="row wrap">${kinds}</div>` : ""}
+        ${(info.lines || []).length ? `<p class="bot-label">What it costs</p><dl class="bot-lines">${info.lines.map((line) => `<div><dt>${esc(line.name)}</dt><dd>${esc(rp(line.amount))}</dd></div>`).join("")}<div class="sum"><dt>Total</dt><dd>${esc(rp(info.total))}</dd></div></dl>` : ""}
+        ${info.looked ? `<p class="note small">The bot looked this place up on ${esc(fmtDay(info.looked, true))}: its prices are estimates.</p>` : ""}
+        <p class="note small">The days marked by the bot follow its plan. Change one and it stays yours; the rest are planned again when people, days, the way or the dates change. In Telegram this is trip ${info.number}: <code>/trip ${info.number}</code>.</p>
+        ${info.locked ? "" : `<button class="btn small danger" data-act="bot-drop">Drop this trip, here and in Telegram</button>`}
+      </div>` : ""}
+    </section>`;
+  }
+
+  /* The bot's answer: its trips with their rooms. Merged into what is here; a trip the bot no longer has goes. */
+  function botApply(body) {
+    const seen = new Set();
+    state.bot.info = state.bot.info || {};
+    for (const one of body.trips) {
+      const room = one.room;
+      if (!room || !room.id || !Array.isArray(room.members)) continue;
+      seen.add(room.id);
+      const local = findTrip(room.id);
+      if (local) Object.assign(local, C.mergeTrip(local, room));
+      else state.trips.push(C.mergeTrip(room, room));
+      bot.sent[room.id] = C.canonical(room);
+      const info = { ...one };
+      delete info.room;
+      state.bot.info[room.id] = info;
+      const trip = findTrip(room.id);
+      const group = C.live(trip.members);
+      if (!group.some((member) => member.id === state.mine[trip.id])) {
+        /* Me, in this trip: the one who has my name already (my other device), or a new person. */
+        const name = state.name || "Me";
+        const same = group.find((member) => member.name.toLowerCase() === name.toLowerCase());
+        const member = same || { id: C.uid(), name, role: "organizer", c: Date.now(), u: Date.now() };
+        if (!same) trip.members.push(member);
+        state.mine[trip.id] = member.id;
+      }
+    }
+    const gone = Object.keys(state.bot.info).filter((id) => !seen.has(id));
+    for (const id of gone) {
+      delete state.bot.info[id];
+      delete bot.sent[id];
+    }
+    state.trips = state.trips.filter((trip) => !gone.includes(trip.id));
+    Object.assign(state.bot, { at: Date.now(), problem: "", kinds: body.kinds || [], lang: body.lang || "en" });
+    save();
+  }
+  /* The rooms that are not at the bot as they are here. */
+  function botRooms() {
+    if (!botLinked()) return [];
+    return Object.entries(state.bot.info || {}).map(([roomId, info]) => ({ info, trip: findTrip(roomId) }))
+      .filter(({ trip }) => trip && C.canonical(trip) !== bot.sent[trip.id])
+      .map(({ info, trip }) => ({ op: "room", id: info.id, trip: C.mergeTrip(trip, trip) }));
+  }
+  /* One round with the bot: the changes asked for and every room that differs, then its answer. -> the answer. */
+  async function botSync(changes, quiet) {
+    if (!botLinked()) return null;
+    if (bot.busy) {
+      bot.again = true;
+      bot.waiting.push(...(changes || []));
+      return null;
+    }
+    bot.busy = true;
+    paintBot();
+    const asked = [...bot.waiting.splice(0), ...(changes || [])];
+    const body = await BotLink.ask(state.bot.link, [...asked, ...botRooms()]);
+    bot.busy = false;
+    if (!botLinked()) return null;
+    if (!body.ok) {
+      state.bot.problem = body.status === 403 ? "The bot no longer takes this link. Ask it for a new one: /app" : body.problem;
+      save();
+      repaint();
+      if (!quiet) toast(state.bot.problem);
+      return body;
+    }
+    botApply(body);
+    const refused = (body.done || []).slice(0, asked.length).filter((one) => !one.ok);
+    repaint();
+    if (refused.length) toast("The bot did not take that: " + refused[0].problem + ".");
+    if (bot.again || botRooms().length) {
+      bot.again = false;
+      botQueue();
+    }
+    return body;
+  }
+  function botQueue() {
+    if (!botLinked()) return;
+    clearTimeout(bot.timer);
+    bot.timer = setTimeout(() => botSync([], true), 700);
+  }
+  /* The link of a bot was opened. Ask once before anything is sent; a link that is linked already just syncs. */
+  function botJoin(payload) {
+    const link = BotLink.parseLink(decodeURIComponent(payload));
+    history.replaceState(null, "", location.pathname + location.search + "#/");
+    if (!link) {
+      render();
+      return void toast("That bot link is cut off or damaged. Ask the bot for it again: /app");
+    }
+    const goal = link.trip ? "#/t/bot-" + link.trip + "/plan" : "#/";
+    if (botLinked() && state.bot.link.host === link.host && state.bot.link.path === link.path && state.name) {
+      state.bot.link = { host: link.host, path: link.path, key: link.key };
+      save();
+      render();
+      return void botSync([], false).then(() => {
+        if (findTrip("bot-" + link.trip)) location.hash = goal;
+      });
+    }
+    ui.pendingBot = { link: { host: link.host, path: link.path, key: link.key }, goal, trip: link.trip };
+    render();
+    openSheet("Link the holiday bot", `
+      <p class="note">The trips your Telegram group keeps with its bot will show here, with the bot's day plan. What you change here (money saved, people, days, the plan) goes back to the chat, and what is typed there shows here.</p>
+      <p class="note">This device will talk to <strong>${esc(link.host)}</strong>, and to nothing else. Unlink at any time from the Trips page.</p>
+      ${botLinked() ? `<p class="note">This replaces the bot that is linked now (${esc(state.bot.link.host)}).</p>` : ""}
+      ${field("Your name, as the group knows you", `<input name="name" required maxlength="40" value="${esc(state.name)}" placeholder="Juwen">`)}`, "bot-join");
+    $("#sheet .btn.primary").textContent = "Link";
+  }
+
+  Object.assign(forms, {
+    "bot-join"(data) {
+      const name = String(data.get("name")).trim();
+      if (!name) return formError("Give your name, so the group sees who planned what.");
+      const pending = ui.pendingBot;
+      if (botLinked()) {
+        const old = Object.keys(state.bot.info || {});
+        state.trips = state.trips.filter((trip) => !old.includes(trip.id));
+      }
+      state.name = name;
+      state.bot = { link: pending.link, info: {}, at: 0, problem: "", kinds: [] };
+      bot.sent = {};
+      save();
+      render();
+      botSync([], false).then((body) => {
+        if (body && body.ok) {
+          toast(plural(body.trips.length, "trip") + " from the bot. Changes go both ways.");
+          if (pending.trip && findTrip("bot-" + pending.trip)) location.hash = pending.goal;
+        }
+      });
+      return true;
+    },
+    "bot-saved"(data) {
+      const info = botInfo(route().trip);
+      const amount = BotLink.readAmount(data.get("amount"));
+      if (amount === null || (amount === 0 && data.get("how") !== "set")) return formError("Type an amount: 500000, 500rb or 2,5jt.");
+      const how = data.get("how");
+      if (how === "take" && amount > info.saved) return formError("That is more than is saved: " + rp(info.saved) + ".");
+      botSync([{ op: "saved", id: info.id, ...(how === "set" ? { set: amount } : { add: how === "take" ? -amount : amount }) }], false);
+      return true;
+    },
+    "bot-new"(data) {
+      const place = String(data.get("place")).trim().replace(/\s+/g, " ");
+      if (place.length < 2) return formError("Where to? Any place: the bot looks up one it does not know.");
+      const words = [place, data.get("month") || "", data.get("people") || "2", (Number(data.get("days")) > 0 ? Number(data.get("days")) + "d" : ""), data.get("style") || ""].filter(Boolean).join(" ");
+      const before = Object.keys(state.bot.info || {});
+      toast("Asking the bot. A place it does not know takes it about half a minute to look up.");
+      botSync([{ op: "add", words }], false).then((body) => {
+        const made = body && body.ok ? Object.keys(state.bot.info).find((id) => !before.includes(id)) : "";
+        if (made) {
+          location.hash = "#/t/" + made + "/plan";
+          toast("The bot planned " + findTrip(made).name + ". It is in the chat too.");
+        }
+      });
+      return true;
+    },
+  });
+  const botChange = (fields) => {
+    const info = botInfo(route().trip);
+    if (info) botSync([{ op: "trip", id: info.id, ...fields }], false);
+  };
+  Object.assign(actions, {
+    "bot-sync"() {
+      botSync([], false).then((body) => body && body.ok && toast("In sync with the bot."));
+    },
+    "bot-unlink"() {
+      const ids = Object.keys(state.bot.info || {});
+      const before = JSON.stringify({ trips: state.trips, bot: state.bot });
+      state.trips = state.trips.filter((trip) => !ids.includes(trip.id));
+      state.bot = null;
+      save();
+      render();
+      toast("Unlinked. The bot's trips are off this device; they stay in the chat.", () => {
+        Object.assign(state, JSON.parse(before));
+        save();
+        render();
+        botQueue();
+      });
+    },
+    "bot-toggle"() {
+      bot.open = !(bot.open === null ? route().tab === "money" : bot.open);
+      render();
+    },
+    "bot-saved"() {
+      const info = botInfo(route().trip);
+      openSheet("Money saved for " + route().trip.name, `
+        <p class="note">${esc(rp(info.saved))} of ${esc(rp(info.total))} is saved. The chat shows the new figure at once.</p>
+        ${field("Amount in rupiah", `<input name="amount" required inputmode="decimal" autocomplete="off" placeholder="500rb or 2,5jt">`)}
+        <fieldset><legend>What happened</legend><div class="checks column">
+          <label class="check"><input type="radio" name="how" value="add" checked>Put aside (adds to what is saved)</label>
+          <label class="check"><input type="radio" name="how" value="take">Taken out again</label>
+          <label class="check"><input type="radio" name="how" value="set">This is the whole amount saved now</label></div></fieldset>`, "bot-saved");
+    },
+    "bot-people"(el) {
+      botChange({ people: botInfo(route().trip).people + Number(el.dataset.by) });
+    },
+    "bot-days"(el) {
+      botChange({ days: botInfo(route().trip).days + Number(el.dataset.by) });
+    },
+    "bot-style"(el) {
+      botChange({ style: el.dataset.style });
+    },
+    "bot-kind"(el) {
+      botChange({ kind: el.dataset.kind });
+    },
+    "bot-new"() {
+      openSheet("Ask the bot for a trip", `
+        <p class="note">Name any place. The bot counts what the trip costs from Batam, plans the days and keeps it in the chat. A place it has not planned before it looks up first.</p>
+        ${field("Where to", `<input name="place" required maxlength="40" placeholder="Johor Bahru">`)}
+        <div class="pair">${field("Month", `<input type="month" name="month">`)}${field("People", `<input type="number" name="people" min="1" max="8" value="2" inputmode="numeric">`)}</div>
+        <div class="pair">${field("Days (empty: as long as a first trip there takes)", `<input type="number" name="days" min="1" max="60" inputmode="numeric">`)}
+          ${field("How to do it", `<select name="style">${options([["", "Usual"], ["saver", "Saver"], ["comfort", "Comfort"]], "")}</select>`)}</div>`, "bot-new");
+      $("#sheet .btn.primary").textContent = "Ask the bot";
+    },
+    "bot-drop"() {
+      const trip = route().trip;
+      const info = botInfo(trip);
+      if (!info || info.locked) return void toast("This trip comes from Gajian's Travel plans. Take it out there.");
+      if (!confirm("Drop " + trip.name + " here and in the Telegram chat? What was saved for it is no longer counted.")) return;
+      location.hash = "#/";
+      botSync([{ op: "drop", id: info.id }], false).then((body) => body && body.ok && toast("Dropped " + trip.name + ", here and in the chat."));
+    },
+  });
+  /* Keep in step while the page is looked at: every 20 seconds, and when it comes back to the front or online. */
+  setInterval(() => {
+    if (botLinked() && document.visibilityState === "visible" && !$("#sheet").open) botSync([], true);
+  }, 20000);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && botSync([], true));
+  window.addEventListener("online", () => botSync([], true));
+
   document.addEventListener("click", (event) => {
     const el = event.target.closest("[data-act]");
     if (el && actions[el.dataset.act]) actions[el.dataset.act](el);
@@ -1608,4 +1911,5 @@
   }
   render();
   syncRooms();
+  if (botLinked() && route().view !== "bot") botSync([], true);
 })();
