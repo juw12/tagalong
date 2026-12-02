@@ -1,7 +1,7 @@
 # Tagalong
 
 Plan a trip with your group, vote on ideas, split every bill to the cent, and keep a private travel history.
-No account, no server, works offline. Free.
+No account, no server, works offline. Free. Since 2.1 it can also follow the trips a Telegram holiday bot keeps for a group.
 
 Live: https://juw12.github.io/tagalong/ (add `?demo=1` to open it with sample trips)
 
@@ -47,6 +47,14 @@ The Windows and Mac apps are the web app in its own window ([`desktop/`](desktop
   on a topic made from a hash of the key.
 - Without live sync, opening someone's link merges both copies: the newest edit of each item wins, votes add up.
 - Export the whole plan to any calendar app (.ics).
+
+**With a Telegram holiday bot** (new in 2.1)
+- A Telegram bot that keeps a group's trips can hand out a link to Tagalong. Opening it asks once, then shows the bot's
+  trips here with its day plan, and keeps both sides in step: money saved, people, days, how the trip is done and the
+  whole plan change here or in the chat, and each shows in the other. Everyone who opens the link plans the same trip.
+- "Ask the bot for a trip" takes any place; one the bot has not planned before it looks up first.
+- The key travels behind the `#` of the link and is sent only to the bot's own address. Your other trips never leave the
+  device. What is sent, and how to unlink: [docs/bot-link.md](docs/bot-link.md).
 
 **Passport**
 - Finished trips turn into a travel history by themselves: countries, cities, return visits, flights,

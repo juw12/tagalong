@@ -1,3 +1,20 @@
+Tagalong 2.1.0: the trips of a Telegram holiday bot, in step with the chat.
+
+**New**
+- Open the link a holiday bot gives in its Telegram group (`#bot=...`) and its trips are on the Trips page, marked *Telegram*, each with the bot's day plan by the clock.
+- Under the head of such a trip: what is saved of what it costs, a bar, what a month has to bring; buttons for money saved, people, days, the way to do it (saver, usual, comfort, each with its price) and what the trip is for; the cost line by line.
+- Both ways: what is changed here shows in the chat, what is typed there shows here (every 20 seconds while the app is in front, and after each change). New dates or a new name given here are the trip's in the chat.
+- Everyone who opened the link plans the same trip: events, ideas with votes, expenses. An event the bot planned and nobody touched is planned again when the trip changes; one somebody changed stays.
+- "Ask the bot for a trip" with any place. Unlink takes the bot's trips off the device, with Undo.
+- Nothing changes for trips without a bot: no account, no server, nothing sent. [docs/bot-link.md](bot-link.md) says what is sent to a bot, and to whom.
+
+**How this was checked**
+- `tests/bot.test.js`: 6 checks of the link (what is one and what is not, https only, the key as a header and never in the address, a bot that refuses or cannot be reached).
+- The whole way, in WebKit and in Chromium at phone size, against the bot's own code running on the same computer: 14 of 14 steps in each (link, saved both ways, a person more, a trip for the food, an event of one's own, a place the bot did not know, a trip added and one dropped in the chat, a link that was ended, unlink).
+- As iPhone 15, iPhone SE, Pixel 7 and Galaxy S24, light and dark, with a finger through link, budget and options: no fault found (Tilik; an engine check, not a phone in a hand).
+- The gates that were there: `tests/smoke.py` 0 errors, `tests/e2e.py` 9 of 9.
+- Not checked: the Android APK and the iPhone IPA of 2.1.0 on an emulator or a phone.
+
 Tagalong 2.0.1: the app no longer sits under the clock and battery.
 
 **Fixed**
