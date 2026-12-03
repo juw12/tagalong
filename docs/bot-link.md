@@ -5,6 +5,10 @@ A Telegram bot that keeps a group's trips can hand out a link to Tagalong:
     https://juw12.github.io/tagalong/#bot=HOST/PATH~KEY          every trip of the group
     https://juw12.github.io/tagalong/#bot=HOST/PATH~KEY~TRIP     and open this one
 
+**The app on the home screen** keeps its own storage: a link opened in the browser does not reach it. There, tap
+*Link a Telegram bot* and paste the link (in Telegram: type `/app`, hold the button, copy the link). A browser that is
+linked has *Copy bot link* for the same purpose.
+
 Opening it asks once ("Link the holiday bot", with the host it will talk to and your name). After that the bot's trips
 are on the Trips page, marked *Telegram*, and they stay in step with the chat:
 

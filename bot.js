@@ -13,7 +13,10 @@
 
   /* "bots.example.workers.dev/holiday~KEY~TRIP" -> { host, path, key, trip }, or null for anything else. */
   function parseLink(payload) {
-    const read = /^([a-z0-9.-]+(?::\d{2,5})?)(\/[a-z0-9/-]{1,40})~([A-Za-z0-9_-]{32,90})(?:~([A-Za-z0-9_-]{1,40}))?$/.exec(String(payload || "").trim());
+    /* The whole link as it is copied from the chat works too: what counts is behind "#bot=". */
+    const typed = String(payload || "").trim();
+    const behind = typed.includes("#bot=") ? typed.slice(typed.indexOf("#bot=") + 5) : typed;
+    const read = /^([a-z0-9.-]+(?::\d{2,5})?)(\/[a-z0-9/-]{1,40})~([A-Za-z0-9_-]{32,90})(?:~([A-Za-z0-9_-]{1,40}))?$/.exec(behind);
     if (!read || read[2].includes("//") || read[1].startsWith(".") || (!/[a-z]/.test(read[1]) && !isLocal(read[1]))) return null;
     return { host: read[1], path: read[2].replace(/\/+$/, ""), key: read[3], trip: read[4] || "" };
   }
@@ -21,6 +24,10 @@
   function isLocal(host) {
     return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
   }
+  /* The link as the bot gives it, to copy into the home-screen app or another phone. */
+  const linkText = (page, link, trip) => page + "#bot=" + link.host + link.path + "~" + link.key + (trip ? "~" + trip : "");
+  /* Where a file of the bot is (the photo of a place): under the bot's own address, never anywhere else. */
+  const fileOf = (link, path) => (/^\/[a-z0-9/._-]{1,80}$/.test(String(path || "")) && !String(path).includes("..") && !String(path).includes("//") ? (isLocal(link.host) ? "http://" : "https://") + link.host + path : "");
   const addressOf = (link) => (isLocal(link.host) ? "http://" : "https://") + link.host + link.path + "/app";
 
   /* Reads the trips, or brings changes and reads. Never throws: -> the bot's answer, or { ok: false, status, problem }. */
@@ -65,5 +72,5 @@
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const monthLabel = (month) => (/^\d{4}-\d{2}$/.test(month || "") ? MONTHS[Number(month.slice(5)) - 1] + " " + month.slice(0, 4) : "Some day");
 
-  return { parseLink, addressOf, isLocal, ask, money, readAmount, monthLabel };
+  return { parseLink, addressOf, linkText, fileOf, isLocal, ask, money, readAmount, monthLabel, MONTHS };
 });

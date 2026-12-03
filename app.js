@@ -64,7 +64,8 @@
   const canPlan = (trip) => C.can(trip, me(trip), "schedule");
   const isBoss = (trip) => C.isOrganizer(trip, me(trip));
   const youMark = (trip, member) => (member.id === me(trip) && member.name.toLowerCase() !== "you" ? " (you)" : "");
-  const photo = (trip) => localStorage.getItem("tagalong.photo." + trip.id) || "";
+  /* A trip's cover: the photo chosen here, else the photo the bot has of the place. */
+  const photo = (trip) => localStorage.getItem("tagalong.photo." + trip.id) || (botInfo(trip) ? BotLink.fileOf(state.bot.link, botInfo(trip).photo) : "");
 
   function fmtDay(iso, long) {
     return C.parseDate(iso).toLocaleDateString(undefined, long ? { weekday: "long", day: "numeric", month: "long" } : { day: "numeric", month: "short", year: "numeric" });
@@ -179,7 +180,7 @@
     const ahead = state.trips.filter((trip) => !trip.end || trip.end >= now).sort((a, b) => (a.start || "9") < (b.start || "9") ? -1 : 1);
     const done = state.trips.filter((trip) => trip.end && trip.end < now).sort((a, b) => (a.end < b.end ? 1 : -1));
     if (!state.trips.length) {
-      return `${botStrip()}<section class="hero">
+      return `${botStrip()}${botInvite()}<section class="hero">
         <div class="hero-copy">
           <p class="eyebrow">Group trips without the group-chat mess</p>
           <h1>One link. Everyone's in.</h1>
@@ -187,6 +188,7 @@
           <div class="row">
             <button class="btn primary" data-act="new-trip">Start a trip</button>
             <button class="btn" data-act="sample">Look around a sample trip</button>
+            ${botLinked() ? "" : `<button class="btn" data-act="bot-link">Link a Telegram bot</button>`}
           </div>
         </div>
         <figure class="ticket">
@@ -215,6 +217,7 @@
         <div class="row">
           <button class="btn primary" data-act="new-trip">New trip</button>
           <button class="btn" data-act="past-trip">Log a past trip</button>
+          ${botLinked() ? "" : `<button class="btn" data-act="bot-link">Link a Telegram bot</button>`}
         </div>
       </div>
       ${ahead.length ? `<h2 class="section-title">Coming up</h2><div class="tags">${ahead.map(tripCard).join("")}</div>` : `<p class="note">Nothing coming up. Time to fix that.</p>`}
@@ -1536,6 +1539,16 @@
   function paintBot() {
     for (const el of document.querySelectorAll("[data-bot-status]")) el.textContent = botText();
   }
+  /* Started from the home screen with nothing in it yet: most likely somebody whose group has a bot, and the
+     link that was opened in the browser did not come along. The way to link is the first thing on the page. */
+  const installed = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  function botInvite() {
+    if (botLinked() || !installed()) return "";
+    return `<section class="bot-strip bot-invite" aria-label="Link a Telegram bot">
+      <p><strong>Trips from your Telegram group?</strong> The app on the home screen starts empty: the link you opened in the browser stayed there. Copy it once more and paste it here.</p>
+      <div class="row"><button class="btn primary" data-act="bot-link">Link a Telegram bot</button></div>
+    </section>`;
+  }
   /* The strip on the first page: that a bot is linked, when it last answered, and what can be done about it. */
   function botStrip() {
     if (!botLinked()) return "";
@@ -1547,8 +1560,10 @@
       <div class="row">
         <button class="btn small primary" data-act="bot-new">Ask the bot for a trip</button>
         <button class="btn small" data-act="bot-sync">Sync now</button>
+        <button class="btn small" data-act="bot-copy">Copy bot link</button>
         <button class="btn small" data-act="bot-unlink">Unlink</button>
       </div>
+      <p class="note small">On the home screen or another phone the app starts without the bot: copy the link here, open the app there, tap <em>Link a Telegram bot</em> and paste it.</p>
     </section>`;
   }
   /* Under the head of a bot's trip: what is saved, and what the bot counts with. Open on the Money tab. */
@@ -1584,6 +1599,8 @@
         ${ways ? `<p class="bot-label">How to do it</p><div class="row wrap">${ways}</div>` : ""}
         ${kinds && info.placeName ? `<p class="bot-label">What it is for (the bot plans the days for it)</p><div class="row wrap">${kinds}</div>` : ""}
         ${(info.lines || []).length ? `<p class="bot-label">What it costs</p><dl class="bot-lines">${info.lines.map((line) => `<div><dt>${esc(line.name)}</dt><dd>${esc(rp(line.amount))}</dd></div>`).join("")}<div class="sum"><dt>Total</dt><dd>${esc(rp(info.total))}</dd></div></dl>` : ""}
+        ${(info.best || []).length ? `<p class="note small">Best months: ${esc(info.best.slice().sort((a, b) => a - b).map((month) => BotLink.MONTHS[month - 1]).join(", "))}${info.why ? " · " + esc(info.why) : ""}.</p>` : ""}
+        ${info.credit ? `<p class="note small">${esc(info.credit)}</p>` : ""}
         ${info.looked ? `<p class="note small">The bot looked this place up on ${esc(fmtDay(info.looked, true))}: its prices are estimates.</p>` : ""}
         <p class="note small">The days marked by the bot follow its plan. Change one and it stays yours; the rest are planned again when people, days, the way or the dates change. In Telegram this is trip ${info.number}: <code>/trip ${info.number}</code>.</p>
         ${info.locked ? "" : `<button class="btn small danger" data-act="bot-drop">Drop this trip, here and in Telegram</button>`}
@@ -1688,6 +1705,10 @@
     }
     ui.pendingBot = { link: { host: link.host, path: link.path, key: link.key }, goal, trip: link.trip };
     render();
+    botAsk(link);
+  }
+  /* The one question before a bot is linked: whom this device will talk to, and your name. */
+  function botAsk(link) {
     openSheet("Link the holiday bot", `
       <p class="note">The trips your Telegram group keeps with its bot will show here, with the bot's day plan. What you change here (money saved, people, days, the plan) goes back to the chat, and what is typed there shows here.</p>
       <p class="note">This device will talk to <strong>${esc(link.host)}</strong>, and to nothing else. Unlink at any time from the Trips page.</p>
@@ -1697,6 +1718,14 @@
   }
 
   Object.assign(forms, {
+    /* The link, pasted inside the app: the home-screen app never sees a link that was opened in the browser. */
+    "bot-link"(data) {
+      const link = BotLink.parseLink(String(data.get("link")));
+      if (!link) return formError("That is not the bot's link. In the Telegram group type /app, hold the button, copy the link, and paste all of it here.");
+      ui.pendingBot = { link: { host: link.host, path: link.path, key: link.key }, goal: link.trip ? "#/t/bot-" + link.trip + "/plan" : "#/", trip: link.trip };
+      setTimeout(() => botAsk(link), 0);
+      return false;
+    },
     "bot-join"(data) {
       const name = String(data.get("name")).trim();
       if (!name) return formError("Give your name, so the group sees who planned what.");
@@ -1748,6 +1777,33 @@
     if (info) botSync([{ op: "trip", id: info.id, ...fields }], false);
   };
   Object.assign(actions, {
+    "bot-link"() {
+      openSheet("Link a Telegram bot", `
+        <p class="note">A holiday bot in Telegram keeps your group's trips. Link it and they are here, with its day plan, in step with the chat.</p>
+        <ol class="note"><li>In the Telegram group type <strong>/app</strong>.</li><li>Hold the button <em>Open the app</em> and copy its link.</li><li>Paste it here.</li></ol>
+        ${field("The link from the bot", `<textarea name="link" rows="3" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://juw12.github.io/tagalong/#bot=..."></textarea>`)}
+        <button type="button" class="btn small" data-act="bot-paste">Paste from the clipboard</button>`, "bot-link");
+      $("#sheet .btn.primary").textContent = "Next";
+    },
+    async "bot-paste"() {
+      try {
+        const text = await navigator.clipboard.readText();
+        $('#sheet [name="link"]').value = text.trim();
+        if (!BotLink.parseLink(text)) formError("What is on the clipboard is not the bot's link. Copy it from the button under /app.");
+      } catch (error) {
+        formError("This browser does not hand over the clipboard. Hold the field and choose Paste.");
+      }
+    },
+    async "bot-copy"() {
+      const text = BotLink.linkText(PUBLIC_URL, state.bot.link, "");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("Copied. In the app on the home screen: Link a Telegram bot, then Paste.");
+      } catch (error) {
+        openSheet("The bot link", `<p class="note">Copy all of it, then paste it in the app on the home screen or on another phone (Link a Telegram bot).</p>
+          ${field("Link", `<textarea rows="4" readonly>${esc(text)}</textarea>`)}`, "none", "", { save: false });
+      }
+    },
     "bot-sync"() {
       botSync([], false).then((body) => body && body.ok && toast("In sync with the bot."));
     },
