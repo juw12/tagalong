@@ -506,3 +506,5 @@ fieldset.plain[disabled] .field { opacity: 0.75; }
 .bot-lines dd { margin: 0; font-family: var(--mono); white-space: nowrap; }
 .bot-lines .sum { border-bottom: 0; font-weight: 700; }
 .bot-panel .btn.danger { margin-top: 12px; }
+.bot-invite { border-color: var(--accent); }
+.bot-invite .btn { min-height: 48px; }

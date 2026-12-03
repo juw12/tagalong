@@ -15,6 +15,17 @@ const KEY = "k".repeat(43);
     assert.deepStrictEqual(BotLink.parseLink("bots.example.workers.dev/holiday~" + KEY + "~ab12"), { host: "bots.example.workers.dev", path: "/holiday", key: KEY, trip: "ab12" });
     assert.deepStrictEqual(BotLink.parseLink("bots.example.workers.dev/holiday~" + KEY), { host: "bots.example.workers.dev", path: "/holiday", key: KEY, trip: "" });
   });
+  await check("the whole link as it is copied from the chat is read too, and the link is written back the same way", () => {
+    const whole = "https://juw12.github.io/tagalong/#bot=bots.example.workers.dev/holiday~" + KEY + "~ab12";
+    assert.deepStrictEqual(BotLink.parseLink("  " + whole + "\n"), { host: "bots.example.workers.dev", path: "/holiday", key: KEY, trip: "ab12" });
+    assert.strictEqual(BotLink.linkText("https://juw12.github.io/tagalong/", BotLink.parseLink(whole), "ab12"), whole);
+    assert.strictEqual(BotLink.parseLink("https://evil.example/#bot=evil.example"), null);
+  });
+  await check("a file of the bot (the photo of a place) is only ever under the bot's own address", () => {
+    const link = BotLink.parseLink("bots.example.workers.dev/holiday~" + KEY);
+    assert.strictEqual(BotLink.fileOf(link, "/places/penang.jpg"), "https://bots.example.workers.dev/places/penang.jpg");
+    for (const bad of ["", "https://evil.example/x.jpg", "//evil.example/x.jpg", "/places/../secret", "places/penang.jpg", "/a b.jpg"]) assert.strictEqual(BotLink.fileOf(link, bad), "", bad);
+  });
   await check("anything else is no link: a short key, an address with a scheme, a path that leaves the host, a bare number", () => {
     for (const bad of ["", "bots.example.dev/holiday~short", "https://bots.example.dev/holiday~" + KEY, "bots.example.dev//evil.com~" + KEY, "bots.example.dev/holiday?x=1~" + KEY,
       "user@evil.com/holiday~" + KEY, "10.0.0.8/holiday~" + KEY, ".dev/holiday~" + KEY, "bots.example.dev/holiday~" + KEY + "~<script>"]) {

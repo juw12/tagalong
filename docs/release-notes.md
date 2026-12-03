@@ -1,3 +1,23 @@
+Tagalong 2.2.0: the bot is linked from inside the app, and a bot's trip comes complete.
+
+**Fixed**
+- The app on a phone's home screen could not be linked to a Telegram bot. A home-screen app keeps its own storage, so the link that was opened in the browser never reached it, and there was no place to enter one. Now: **Link a Telegram bot** on the first page and on the Trips page takes the pasted link (the whole link as copied from the chat, with a *Paste from the clipboard* button). Started from the home screen with nothing in it, the app puts this first.
+- A linked browser has **Copy bot link**, to carry the link into the home-screen app or to another phone.
+
+**New**
+- A bot's trip has the photo of its place as its cover, on the Trips page and on the trip.
+- Ideas is not empty: the bot brings up to eight things the place has that the plan has no room for, each with about what it costs. Vote, or schedule one with a tap.
+- Places holds the food the place is known for, as the list *Food to try*.
+- The budget names the best months to go and why, and whose the photo is.
+
+**How this was checked**
+- `tests/bot.test.js`: 8 checks (2 new: the whole link is read and written back; a photo is only ever fetched from the bot's own address).
+- Against the bot's own code on the same computer, at phone size: the new way (start with nothing, Link a Telegram bot, paste, name, trip with photo, ideas, food, best months) 10 of 10 steps in WebKit and 11 of 11 in Chromium (with the clipboard); the way of 2.1.0, 14 of 14.
+- Started as from the home-screen icon, as iPhone 15, iPhone SE, Pixel 7 and Galaxy S24, light and dark, with a finger through paste, link and the trip: no fault found (Tilik; an engine check, not a phone in a hand).
+- A separate model looked at 2.1.0 and 2.2.0 side by side (the first page, the Trips page, a trip, Ideas): 4.25 against 7.75 of 10, and took 2.2.0. Its first wish, the link first on the home-screen app's first page, is in.
+- `tests/smoke.py` 0 errors, `tests/e2e.py` 9 of 9.
+- Not checked: the Android APK and the iPhone IPA of 2.2.0 on an emulator or a phone.
+
 Tagalong 2.1.0: the trips of a Telegram holiday bot, in step with the chat.
 
 **New**
