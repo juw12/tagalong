@@ -4,6 +4,8 @@ Tagalong 2.2.0: the bot is linked from inside the app, and a bot's trip comes co
 - The app on a phone's home screen could not be linked to a Telegram bot. A home-screen app keeps its own storage, so the link that was opened in the browser never reached it, and there was no place to enter one. Now: **Link a Telegram bot** on the first page and on the Trips page takes the pasted link (the whole link as copied from the chat, with a *Paste from the clipboard* button). Started from the home screen with nothing in it, the app puts this first.
 - A linked browser has **Copy bot link**, to carry the link into the home-screen app or to another phone.
 
+- The app on the home screen takes a new version by itself when it finds one (it has no reload button); while something is being typed it says to close and open the app instead.
+
 **New**
 - A bot's trip has the photo of its place as its cover, on the Trips page and on the trip.
 - Ideas is not empty: the bot brings up to eight things the place has that the plan has no room for, each with about what it costs. Vote, or schedule one with a tap.

@@ -1957,7 +1957,11 @@
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.register("sw.js").catch(() => {});
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (hadController) toast("Tagalong was updated. Reload to get the new version.");
+      if (!hadController) return;
+      /* The app on a home screen has no reload button: it takes the new version by itself, unless something is being typed. */
+      const typing = $("#sheet").open || (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName));
+      if (installed() && !typing) location.reload();
+      else toast(installed() ? "Tagalong was updated. Close the app and open it again to get the new version." : "Tagalong was updated. Reload to get the new version.");
     });
   }
 
