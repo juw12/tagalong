@@ -508,3 +508,114 @@ fieldset.plain[disabled] .field { opacity: 0.75; }
 .bot-panel .btn.danger { margin-top: 12px; }
 .bot-invite { border-color: var(--accent); }
 .bot-invite .btn { min-height: 48px; }
+
+/* ---------- 2.3: easier to see, a menu, things to tap ---------- */
+:root { --muted: #473f33; --line: #cfc3ad; }
+[data-theme="dark"] { --muted: #d2c9b6; --line: #4a4334; }
+html[data-text="large"] { font-size: 112.5%; }
+html[data-text="larger"] { font-size: 125%; }
+body { font-size: 1.0625rem; }
+.btn.small { font-size: 0.9375rem; min-height: 44px; }
+.foot, .note.small, .when small, .day small, .day i, .live-pill, .field, .tag-line, .what small, .gap, .chips b, .lists button b { font-size: 0.9375rem; }
+.eyebrow, .section-title, .block-title, .tag-status, legend, .totals dt, .figures dt { font-size: 0.875rem; }
+.what strong { font-size: 1.0625rem; }
+.when { font-size: 1.125rem; }
+.tabs a { font-size: 1.0625rem; }
+.tag, .event, .bot-panel, .bot-strip { box-shadow: 0 1px 0 rgba(30, 27, 22, 0.06), 0 6px 18px rgba(30, 27, 22, 0.06); }
+.tag-saved { display: block; margin-top: 8px; color: var(--ink); font-weight: 600; font-size: 0.9375rem; }
+.tag-saved .bot-bar { margin: 0 0 6px; }
+
+/* An event is ticked off with the circle in front of it. */
+.event-done {
+  flex: 0 0 auto; align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-left: 6px; padding: 0;
+  background: transparent; border: 0; color: transparent; cursor: pointer; position: relative;
+}
+.event-done::before { content: ""; position: absolute; width: 30px; height: 30px; border: 2.5px solid var(--edge); border-radius: 50%; background: var(--card); }
+.event-done svg { position: relative; }
+.event-done[aria-pressed="true"] { color: #fff; }
+.event-done[aria-pressed="true"]::before { background: var(--good); border-color: var(--good); }
+.event.is-done .what strong { text-decoration: line-through; color: var(--muted); }
+.day-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; width: 100%; margin: 4px 0 10px; color: var(--muted); font-size: 0.9375rem; }
+.day-progress .bot-bar { flex: 1 1 120px; max-width: 220px; margin: 0; }
+.day-progress b { color: var(--ink); }
+
+/* The saving bar is a button: a tap adds money saved. */
+.bot-bar.big { display: block; width: 100%; height: 16px; padding: 0; border: 0; cursor: pointer; }
+button.bot-bar.big::after { content: ""; }
+.bot-ways { margin-top: 10px; }
+.bot-steps { margin-top: 10px; }
+
+/* The menu and the add sheet: rows a thumb can hit. */
+.menu-title { margin: 18px 0 6px; font: 600 0.875rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.menu-title:first-child { margin-top: 0; }
+.menu-list { display: grid; gap: 8px; }
+.menu-row {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 14px; text-align: left; text-decoration: none;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius); color: var(--ink); cursor: pointer;
+}
+.menu-row:hover, .menu-row:focus-visible { border-color: var(--edge); }
+.menu-row svg { flex: none; color: var(--accent); }
+.menu-row span { display: grid; gap: 2px; min-width: 0; }
+.menu-row b { font-size: 1.0625rem; }
+.menu-row small { color: var(--muted); font-size: 0.9375rem; }
+.menu-look { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; font-weight: 600; }
+
+/* The bar at the bottom of a phone. */
+.dock { display: none; }
+@media (max-width: 760px) {
+  .dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+    padding: 6px calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left));
+    background: var(--card); border-top: 1.5px solid var(--line); box-shadow: 0 -6px 18px rgba(30, 27, 22, 0.08);
+  }
+  .dock a, .dock button {
+    display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 4px 2px; background: transparent; border: 0; border-radius: 12px;
+    color: var(--muted); font: 600 0.8125rem var(--sans); text-decoration: none; cursor: pointer;
+  }
+  .dock a[aria-current], .dock a[aria-current] svg { color: var(--accent); }
+  .dock .dock-add svg { width: 44px; height: 44px; padding: 9px; margin-top: -18px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22); }
+  .dock .dock-add { color: var(--ink); }
+  .foot { padding-bottom: calc(96px + var(--safe-bottom)); }
+  #toast { bottom: calc(86px + var(--safe-bottom)); }
+  .top .icon-btn[data-act="menu"] { display: none; }
+}
+.bot-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.bot-step { gap: 6px; }
+.bot-step span { min-width: 0; margin-right: auto; }
+.bot-ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bot-ways .btn { display: grid; gap: 0; justify-items: center; min-height: 56px; padding: 6px 4px; border-radius: 14px; line-height: 1.2; }
+.bot-ways .btn small { font-size: 0.8125rem; font-weight: 600; opacity: 0.9; white-space: nowrap; }
+.day-progress small { flex: 1 0 100%; font-size: 0.9375rem; }
+@media (max-width: 420px) {
+  .tabs a { flex: 1 1 auto; min-width: 0; padding: 0 5px; font-size: 1rem; letter-spacing: -0.01em; }
+  .bot-step .btn { min-width: 44px; }
+}
+@media (max-width: 420px) {
+  .bot-step .btn { min-width: 40px; width: 40px; }
+  .bot-step b { min-width: 1.5ch; }
+  .bot-steps { gap: 8px; }
+}
+button.bot-bar.big { position: relative; height: 44px; margin: 2px 0; background: transparent; overflow: visible; border-radius: 0; }
+button.bot-bar.big::before { content: ""; position: absolute; left: 0; right: 0; top: 14px; height: 16px; border-radius: 999px; background: var(--line); }
+button.bot-bar.big i { position: absolute; left: 0; top: 14px; height: 16px; }
+.bot-ways { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bot-ways .btn { min-width: 0; overflow: hidden; }
+.dock { box-sizing: border-box; max-width: 100vw; }
+@media (max-width: 420px) {
+  .bot-steps { grid-template-columns: 1fr; }
+  .bot-step .btn { min-width: 48px; width: 48px; }
+  .bot-ways .btn small { font-size: 0.75rem; letter-spacing: -0.02em; }
+}
+/* On a phone the text is a size larger than on a desk: it is read at arm's length, often outdoors. */
+@media (max-width: 760px) {
+  body { font-size: 1.125rem; }
+  .note.small, .foot, .tag-line, .what small, .when small, .field, .gap, .menu-row small, .tag-saved, .day-progress, .day-progress small { font-size: 1rem; }
+  .dock a, .dock button { font-size: 0.875rem; }
+  .btn { min-height: 48px; }
+  .btn.small { min-height: 46px; font-size: 1rem; }
+  /* What scrolls under the bar fades out, so a row is never cut in half by it. */
+  .dock::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 28px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--paper)); }
+}
+@media (max-width: 420px) {
+  .tabs a { flex: 1 0 auto; min-width: 46px; }
+}
