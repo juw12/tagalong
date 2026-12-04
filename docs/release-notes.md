@@ -1,3 +1,22 @@
+Tagalong 2.3.0: a menu, things to tap, and text that is easier to see.
+
+**New**
+- **A bar at the bottom of a phone**: Trips, Next trip, Add, Passport, Menu. Next trip opens the plan of the trip that comes first.
+- **Menu**: every place to go (the trip's Plan, Ideas, Places, Money, Group; Passport), the Telegram bot (link, sync, ask for a trip, copy link, unlink), the theme (light, dark, auto) and the text size (normal, large, largest).
+- **Add**: one sheet for something to do on the day that is open, an idea, an expense, money saved, a trip from the bot, a trip of your own.
+- **Tick things off**: every event has a circle. A tap marks it done; the day shows how many of its plans are done, with a bar. Everyone on the trip sees it.
+- **A bot's trip**: people, days and the three ways (with their prices) are on the page, not behind a button. The saving bar is a button that adds money saved. The trip's card on the Trips page shows how far the saving is.
+
+**Easier to see**
+- On a phone the text is a size larger, small print is no longer small (0.81 to 1.0 rem), and grey text is darker (light theme) or lighter (dark theme).
+- Buttons are 46 to 48 px high on a phone; cards stand out from the page with a soft shadow; the five tabs of a trip fit a 390 px screen.
+
+**How this was checked**
+- A separate model looked at 2.2.0 and 2.3.0 side by side with the complaint "not interactive, hard to see, very little menu": 3.5 against 7.0 of 10 (interactive 3 to 7, easy to see 5 to 7, menu 2 to 8, craft 4 to 6), and took 2.3.0. After that the text on a phone was made a size larger and what scrolls under the bar fades out; that round was not judged again.
+- Started as from the home-screen icon, as iPhone 15, iPhone SE, Pixel 7 and Galaxy S24, light and dark, with a finger: Menu, link by paste, the trip, tick an event, change the way, the Add sheet. No fault found (Tilik). On the way it found a saving bar too thin to hit, a page 2 px too wide on the Galaxy S24, and steppers under 44 px: all three fixed.
+- `tests/e2e.py` 9 of 9 (it caught a tab under 44 px at 320 px, fixed), `tests/smoke.py` 0 errors, `tests/bot.test.js` 8; against the bot's own code 14 of 14 and 11 of 11 steps.
+- Not checked: the Android APK and the iPhone IPA of 2.3.0 on an emulator or a phone.
+
 Tagalong 2.2.0: the bot is linked from inside the app, and a bot's trip comes complete.
 
 **Fixed**

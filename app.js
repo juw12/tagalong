@@ -11,6 +11,20 @@
   const TRANSPORT = [["", "Not set"], ["flight", "Flight"], ["road", "Road trip"], ["train", "Train"], ["boat", "Boat"]];
   const CURRENCIES = ["USD", "EUR", "GBP", "JPY", "SGD", "IDR", "MYR", "THB", "AUD", "CAD", "CNY", "HKD", "TWD", "KRW", "INR", "VND", "PHP", "CHF", "NZD", "AED"];
   const COUNTRY = Object.fromEntries(WORLD.c.map((row) => [row[0], row[1]]));
+  const CHECK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICONS = {
+    trips: '<path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3"/>',
+    next: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    add: '<path d="M12 5v14M5 12h14"/>',
+    passport: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3.2 3.4 3.2 13.6 0 17M12 3.5c-3.2 3.4-3.2 13.6 0 17"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    bot: '<path d="M21 4L3 11l6 2.5L11.5 20 21 4z"/>',
+    look: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+    money: '<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+    idea: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    event: '<rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',
+  };
+  const icon = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
   const ARROW_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const TAG_ICON = '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(-18 16 16)"><path d="M12 7h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H12l-9-9z" fill="currentColor"/><circle cx="11.5" cy="16" r="2.4" fill="var(--paper)"/></g></svg>';
 
@@ -115,10 +129,11 @@
       <header class="top">
         <a class="brand" href="#/">${TAG_ICON}<span>Tagalong</span></a>
         <nav aria-label="Main">${nav("#/", "Trips", current.view !== "passport")}${nav("#/passport", "Passport", current.view === "passport")}</nav>
-        <button class="icon-btn" data-act="theme" aria-label="Switch to ${dark ? "light" : "dark"} theme">${dark ? "Light" : "Dark"}</button>
+        <button class="icon-btn" data-act="menu" aria-haspopup="dialog">Menu</button>
       </header>
       <main id="main" tabindex="-1">${body}</main>
-      <footer class="foot">Free, no account. Your trips stay on this device until you share a link.</footer>`;
+      <footer class="foot">Free, no account. Your trips stay on this device until you share a link.</footer>
+      ${dock(current)}`;
     $('meta[name="theme-color"]').content = dark ? "#16140f" : "#f5f0e6";
     tuneDays(true);
     document.title = (current.view === "trip" ? current.trip.name + " · " : current.view === "passport" ? "Passport · " : "") + "Tagalong";
@@ -172,6 +187,7 @@
       <span class="tag-line">${esc(placeOf(trip) || "Somewhere")}</span>
       <span class="tag-line">${esc(fmtRange(trip))}</span>
       <span class="tag-line people">${esc(names.join(", "))}</span>
+      ${botInfo(trip) ? `<span class="tag-saved"><span class="bot-bar"><i style="width:${(Math.min(1, botInfo(trip).total > 0 ? botInfo(trip).saved / botInfo(trip).total : 0) * 100).toFixed(0)}%"></i></span>${esc(rp(botInfo(trip).saved))} of ${esc(rp(botInfo(trip).total))} saved</span>` : ""}
     </a>`;
   }
 
@@ -255,7 +271,8 @@
     const linked = C.live(trip.expenses).filter((expense) => expense.eventId === event.id);
     const cost = linked.reduce((sum, expense) => sum + C.inTripCurrency(expense, trip).total, 0);
     const detail = [event.place, event.note].filter(Boolean).join(" · ");
-    return `<article class="event" draggable="${canPlan(trip)}" data-event="${event.id}">
+    return `<article class="event${event.done ? " is-done" : ""}" draggable="${canPlan(trip)}" data-event="${event.id}">
+      ${event.day ? `<button class="event-done" data-act="done-event" data-id="${event.id}" aria-pressed="${Boolean(event.done)}" aria-label="${event.done ? "Not done after all: " : "Done: "}${esc(event.title)}">${CHECK_ICON}</button>` : ""}
       <button class="event-main" data-act="edit-event" data-id="${event.id}" aria-label="Edit ${esc(event.title)}">
         ${showTime && event.time ? `<span class="when">${event.time}<small>${fmtDuration(Number(event.dur) || 60)}</small></span>` : ""}
         <span class="what"><strong>${esc(event.title)}</strong>${detail ? `<small>${esc(detail)}</small>` : ""}${linked.length ? `<small class="cost">${C.money(cost, trip.currency)} logged</small>` : ""}</span>
@@ -308,6 +325,7 @@
     return `<div class="days-wrap"><div class="days">${strip}</div><button class="days-more" data-act="days-next" aria-label="Show later days" hidden>${ARROW_ICON}</button></div>
       <div class="day-head">
         <h2>${esc(fmtDay(day, true))}</h2>
+        ${here.length ? `<p class="day-progress" aria-label="${here.filter((event) => event.done).length} of ${here.length} done"><span class="bot-bar"><i style="width:${(here.filter((event) => event.done).length / here.length * 100).toFixed(0)}%"></i></span><b>${here.filter((event) => event.done).length} of ${here.length} done</b><small>Tap a circle when that one is done.</small></p>` : ""}
         ${open ? `<div class="seg" role="group" aria-label="How to lay out this day">
           <button data-act="mode" data-mode="" aria-pressed="${!byClock}">Loose</button>
           <button data-act="mode" data-mode="clock" aria-pressed="${byClock}">By the clock</button>
@@ -1524,6 +1542,101 @@
   /* ---------- events ---------- */
 
 
+  /* ---------- the menu: a bar at the bottom of a phone, a sheet with everything, a sheet for adding ---------- */
+
+  const nextTrip = () => state.trips.filter((trip) => !trip.end || trip.end >= today()).sort((a, b) => ((a.start || "9") < (b.start || "9") ? -1 : 1))[0] || null;
+  function dock(current) {
+    const next = nextTrip();
+    const item = (href, name, label, active) => `<a href="${href}"${active ? ' aria-current="page"' : ""}>${icon(name)}<span>${label}</span></a>`;
+    return `<nav class="dock" aria-label="Quick menu">
+      ${item("#/", "trips", "Trips", current.view === "home")}
+      ${next ? item("#/t/" + next.id + "/plan", "next", "Next trip", current.view === "trip" && current.trip.id === next.id) : `<button data-act="add-menu" aria-haspopup="dialog">${icon("next")}<span>Next trip</span></button>`}
+      <button class="dock-add" data-act="add-menu" aria-haspopup="dialog">${icon("add")}<span>Add</span></button>
+      ${item("#/passport", "passport", "Passport", current.view === "passport")}
+      <button data-act="menu" aria-haspopup="dialog">${icon("menu")}<span>Menu</span></button>
+    </nav>`;
+  }
+  const menuRow = (act, name, label, hint, more) => `<button type="button" class="menu-row" data-act="${act}"${more || ""}>${icon(name)}<span><b>${label}</b>${hint ? `<small>${hint}</small>` : ""}</span></button>`;
+  const menuLink = (href, name, label, hint) => `<a class="menu-row" href="${href}" data-act="close">${icon(name)}<span><b>${label}</b>${hint ? `<small>${hint}</small>` : ""}</span></a>`;
+  const pick = (act, key, value, label, chosen) => `<button type="button" data-act="${act}" data-${key}="${value}" aria-pressed="${chosen}">${label}</button>`;
+  Object.assign(actions, {
+    menu() {
+      const current = route();
+      const next = nextTrip();
+      const theme = state.theme || "auto";
+      const size = state.text || "normal";
+      openSheet("Menu", `
+        <h3 class="menu-title">Go to</h3>
+        <div class="menu-list">
+          ${menuLink("#/", "trips", "Trips", plural(state.trips.length, "trip") + " on this device")}
+          ${next ? menuLink("#/t/" + next.id + "/plan", "next", "Next trip: " + esc(next.name), esc(statusOf(next))) : ""}
+          ${current.view === "trip" ? TABS.map((tab) => menuLink("#/t/" + current.trip.id + "/" + tab, { plan: "event", ideas: "idea", places: "trips", money: "money", group: "passport" }[tab], esc(current.trip.name) + ": " + tab[0].toUpperCase() + tab.slice(1), "")).join("") : ""}
+          ${menuLink("#/passport", "passport", "Passport", "Where you have been, backup and restore")}
+        </div>
+        <h3 class="menu-title">Add</h3>
+        <div class="menu-list">
+          ${menuRow("add-menu", "add", "Add something", current.view === "trip" ? "An event, an idea, an expense, money saved" : "A trip of your own, or one from the bot")}
+        </div>
+        <h3 class="menu-title">Telegram bot</h3>
+        <div class="menu-list">
+          ${botLinked() ? menuRow("bot-sync", "bot", "Sync now", esc(botText()) + " · " + esc(state.bot.link.host), " data-shut") + menuRow("bot-new", "add", "Ask the bot for a trip", "Any place: it counts the cost and plans the days")
+            + menuRow("bot-copy", "bot", "Copy bot link", "For the app on a home screen or another phone", " data-shut") + menuRow("bot-unlink", "bot", "Unlink", "Takes the bot's trips off this device", " data-shut")
+            : menuRow("bot-link", "bot", "Link a Telegram bot", "Your group's trips from the holiday bot, in step with the chat")}
+        </div>
+        <h3 class="menu-title">Look</h3>
+        <div class="menu-look">
+          <span>Theme</span><div class="seg" role="group" aria-label="Theme">${pick("set-theme", "theme", "light", "Light", theme === "light")}${pick("set-theme", "theme", "dark", "Dark", theme === "dark")}${pick("set-theme", "theme", "auto", "Auto", theme === "auto")}</div>
+          <span>Text</span><div class="seg" role="group" aria-label="Text size">${pick("set-text", "size", "normal", "Normal", size === "normal")}${pick("set-text", "size", "large", "Large", size === "large")}${pick("set-text", "size", "larger", "Largest", size === "larger")}</div>
+        </div>
+        <p class="note small">Tagalong 2.3. Free, no account. Your trips stay on this device until you share a link or link a bot.</p>`, "none", "", { save: false });
+    },
+    "add-menu"() {
+      const current = route();
+      const trip = current.view === "trip" ? current.trip : null;
+      const day = trip ? ui.day[trip.id] || trip.start || "" : "";
+      openSheet(trip ? "Add to " + trip.name : "Add", `
+        <div class="menu-list">
+          ${trip && canPlan(trip) && day ? menuRow("add-event", "event", "Something to do", "On " + esc(fmtDay(day, true)), ` data-day="${day}" data-block="morning"`) : ""}
+          ${trip ? menuRow("add-idea", "idea", "An idea", "To vote on, and to schedule later") : ""}
+          ${trip ? menuRow("add-expense", "money", "An expense", "Who paid, and who shares it") : ""}
+          ${trip && botInfo(trip) && !botInfo(trip).locked ? menuRow("bot-saved", "money", "Money saved", "Put aside for this trip; the chat shows it at once") : ""}
+          ${botLinked() ? menuRow("bot-new", "bot", "A trip from the bot", "Any place: it counts the cost and plans the days") : ""}
+          ${menuRow("new-trip", "trips", "A trip of your own", "Dates, places, who is coming")}
+          ${menuRow("past-trip", "passport", "A trip you already took", "For the passport")}
+          ${botLinked() ? "" : menuRow("bot-link", "bot", "Link a Telegram bot", "Your group's trips from the holiday bot")}
+        </div>`, "none", "", { save: false });
+    },
+    "add-idea"() {
+      closeSheet();
+      location.hash = "#/t/" + route().trip.id + "/ideas";
+      setTimeout(() => {
+        const box = $('[data-form="idea"] input, .tab-ideas input');
+        if (box) box.focus();
+      }, 60);
+    },
+    "set-theme"(el) {
+      state.theme = el.dataset.theme;
+      document.documentElement.dataset.theme = state.theme === "auto" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : state.theme;
+      save();
+      render();
+      actions.menu();
+    },
+    "set-text"(el) {
+      state.text = el.dataset.size;
+      document.documentElement.dataset.text = state.text;
+      save();
+      actions.menu();
+    },
+    "done-event"(el) {
+      const trip = route().trip;
+      const event = trip && trip.events.find((one) => one.id === el.dataset.id);
+      if (!event) return;
+      mutate(() => {
+        stamp(event).done = !event.done;
+      });
+    },
+  });
+
   /* ---------- a Telegram holiday bot's trips (bot.js) ---------- */
 
   const bot = { busy: false, again: false, waiting: [], sent: {}, timer: 0, open: null };
@@ -1579,24 +1692,24 @@
       figures.behind ? "behind: " + rp(figures.due) + " should be there by now" : "",
     ].filter(Boolean);
     const step = (act, label, value, least, most) => `<div class="bot-step"><span>${label}</span>
-        <button class="btn small" data-act="${act}" data-by="-1" aria-label="One ${label.toLowerCase().replace(/s$/, "")} fewer"${value <= least || info.locked ? " disabled" : ""}>−</button>
+        <button class="btn small" data-act="${act}" data-by="-1" aria-label="One ${({ People: "person", Days: "day" })[label]} fewer"${value <= least || info.locked ? " disabled" : ""}>−</button>
         <b>${value}</b>
-        <button class="btn small" data-act="${act}" data-by="1" aria-label="One ${label.toLowerCase().replace(/s$/, "")} more"${value >= most || info.locked ? " disabled" : ""}>+</button></div>`;
+        <button class="btn small" data-act="${act}" data-by="1" aria-label="One ${({ People: "person", Days: "day" })[label]} more"${value >= most || info.locked ? " disabled" : ""}>+</button></div>`;
     const kinds = (state.bot.kinds || []).map((kind) => `<button class="btn small${kind.key === info.kind ? " primary" : ""}" data-act="bot-kind" data-kind="${esc(kind.key)}" aria-pressed="${kind.key === info.kind}">${esc(kind.name)}</button>`).join("");
-    const ways = (info.ways || []).map((way) => `<button class="btn small${way.style === info.style ? " primary" : ""}" data-act="bot-style" data-style="${esc(way.style)}" aria-pressed="${way.style === info.style}"${info.locked ? " disabled" : ""}>${esc(way.style[0].toUpperCase() + way.style.slice(1))} ${esc(rp(way.total))}</button>`).join("");
+    const ways = (info.ways || []).map((way) => `<button class="btn small${way.style === info.style ? " primary" : ""}" data-act="bot-style" data-style="${esc(way.style)}" aria-pressed="${way.style === info.style}"${info.locked ? " disabled" : ""}><b>${esc(way.style[0].toUpperCase() + way.style.slice(1))}</b><small>${esc(rp(way.total))}</small></button>`).join("");
     return `<section class="bot-panel" aria-label="Budget from the Telegram bot">
       <div class="bot-top">
         <div class="bot-sum"><strong>${esc(rp(info.saved))}</strong> saved of ${esc(rp(info.total))} · ${Math.round(share * 100)}%</div>
         <div class="row">
           ${info.locked ? "" : `<button class="btn small primary" data-act="bot-saved">Add money saved</button>`}
-          <button class="btn small" data-act="bot-toggle" aria-expanded="${open}">${open ? "Hide the budget" : "Budget and options"}</button>
+          <button class="btn small" data-act="bot-toggle" aria-expanded="${open}">${open ? "Hide the costs" : "Costs and more"}</button>
         </div>
       </div>
-      <div class="bot-bar" role="img" aria-label="${Math.round(share * 100)} percent saved"><i style="width:${(share * 100).toFixed(1)}%"></i></div>
+      <${info.locked ? "div" : 'button type="button" data-act="bot-saved"'} class="bot-bar big" aria-label="${Math.round(share * 100)} percent saved${info.locked ? "" : ". Add money saved"}"><i style="width:${(share * 100).toFixed(1)}%"></i></${info.locked ? "div" : "button"}>
       <p class="note small">${esc(facts.join(" · "))}${info.people > 1 ? " · " + esc(rp(info.each)) + " each" : ""}</p>
+      ${info.locked ? `<p class="note small">This trip comes from Gajian's Travel plans: its figures are changed there.</p>` : `<div class="bot-steps">${step("bot-people", "People", info.people, 1, 8)}${step("bot-days", "Days", info.days, 1, 60)}</div>`}
+      ${ways ? `<div class="row wrap bot-ways" role="group" aria-label="How to do it">${ways}</div>` : ""}
       ${open ? `<div class="bot-more">
-        ${info.locked ? `<p class="note small">This trip comes from Gajian's Travel plans: its figures are changed there.</p>` : `<div class="bot-steps">${step("bot-people", "People", info.people, 1, 8)}${step("bot-days", "Days", info.days, 1, 60)}</div>`}
-        ${ways ? `<p class="bot-label">How to do it</p><div class="row wrap">${ways}</div>` : ""}
         ${kinds && info.placeName ? `<p class="bot-label">What it is for (the bot plans the days for it)</p><div class="row wrap">${kinds}</div>` : ""}
         ${(info.lines || []).length ? `<p class="bot-label">What it costs</p><dl class="bot-lines">${info.lines.map((line) => `<div><dt>${esc(line.name)}</dt><dd>${esc(rp(line.amount))}</dd></div>`).join("")}<div class="sum"><dt>Total</dt><dd>${esc(rp(info.total))}</dd></div></dl>` : ""}
         ${(info.best || []).length ? `<p class="note small">Best months: ${esc(info.best.slice().sort((a, b) => a - b).map((month) => BotLink.MONTHS[month - 1]).join(", "))}${info.why ? " · " + esc(info.why) : ""}.</p>` : ""}
@@ -1874,6 +1987,8 @@
 
   document.addEventListener("click", (event) => {
     const el = event.target.closest("[data-act]");
+    /* A row of the menu that does its work at once (sync, copy, unlink) shuts the menu first. */
+    if (el && el.dataset.shut !== undefined) closeSheet();
     if (el && actions[el.dataset.act]) actions[el.dataset.act](el);
   });
   document.addEventListener("change", (event) => {
@@ -1969,6 +2084,7 @@
     state.trips.push(...sampleTrips());
     save();
   }
+  document.documentElement.dataset.text = state.text || "normal";
   render();
   syncRooms();
   if (botLinked() && route().view !== "bot") botSync([], true);
