@@ -249,6 +249,9 @@ def main():
     check("the header sits below the status bar", layout_ok, layout_detail)
 
     # 3. Open the sample trip and reach its tabs.
+    # The screen is read anew first: what was read before may be from under a box of the system ("Pixel Launcher
+    # isn't responding" on a slow runner), which reading the screen closes. Then the button is where it is tapped.
+    sample, items = wait_for(r"look around a sample trip|open this trip|open the sample trip", "android-1-home.png", 45)
     sample = find(items, r"look around a sample trip") or find(items, r"open this trip|open the sample trip")
     if sample:
         tap(sample)
