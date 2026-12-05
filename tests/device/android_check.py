@@ -129,11 +129,14 @@ def read_screen(name):
 
 
 def find(items, pattern):
+    """The item whose words are the pattern; where several hold it, the one with the fewest words.
+
+    An old WebView (Android 11 ships Chrome 83) also reports the box around a row of buttons, with the words of
+    all of them: a tap in the middle of that box can land between two buttons. The button itself is the shortest match.
+    """
     regex = re.compile(pattern, re.IGNORECASE)
-    for item in items:
-        if regex.search(item["text"]):
-            return item
-    return None
+    matches = [item for item in items if regex.search(item["text"])]
+    return min(matches, key=lambda item: len(item["text"])) if matches else None
 
 
 def wait_for(pattern, name, seconds=120):
@@ -180,7 +183,7 @@ def status_bar_bottom(window_dump, items, screen_height):
     return None, "not measured"
 
 
-HEADER_WORDS = re.compile(r"^\W{0,3}(tagalong|trips|passport|dark|light|switch to (dark|light) theme)$", re.IGNORECASE)
+HEADER_WORDS = re.compile(r"^\W{0,3}(tagalong|trips|passport|menu|dark|light|switch to (dark|light) theme)$", re.IGNORECASE)
 
 
 def header_layout(items, bar_bottom, screen_height):

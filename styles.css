@@ -577,7 +577,6 @@ button.bot-bar.big::after { content: ""; }
   .dock .dock-add { color: var(--ink); }
   .foot { padding-bottom: calc(96px + var(--safe-bottom)); }
   #toast { bottom: calc(86px + var(--safe-bottom)); }
-  .top .icon-btn[data-act="menu"] { display: none; }
 }
 .bot-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .bot-step { gap: 6px; }
