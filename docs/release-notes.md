@@ -1,6 +1,7 @@
 Tagalong 2.3.2: buttons no longer glued together on Android 11.
 
 - On a WebView from before 2020 (Android 11 ships Chrome 83) the buttons of the first page and of the Trips page stood side by side with no space between them. The space is now margin, which every engine knows.
+- **Device check of 2.3.2** (run 47487735671, the released APK and a simulator build on GitHub's runners): Android 11, 14, 15 and 16 emulators and the iPhone simulator, all green. An emulator check, not a phone in a hand.
 - The device check reads a header line that holds several words ("Trips Passport") and taps the first match again (2.3.1's "shortest match" broke the tap where the screen is read by OCR).
 
 Tagalong 2.3.1: Menu also at the top, and the check on Android 11.
