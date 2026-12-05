@@ -331,3 +331,43 @@ Still needs Juwen (a phone and his own password manager, no account and no money
 No longer on the list: Microsoft Partner Center, the Apple Developer Program and the Google Play account.
 
 stop: queue empty.
+
+## Runs of 2 to 5 Dec 2026: the Telegram holiday bot's trips (2.1.0 to 2.3.1)
+
+Asked by Juwen, in four messages: an interactive app that syncs with the holiday bot, on the holiday app made before
+(this one); "i add to home screen but cannot link, also the app doesnt look complete"; "very not interactive n hard to
+see and very less menu"; "continue all till no more next or open items".
+
+### Run queue
+- [x] 2.1.0 the bot's trips from its link, in step with the chat (PR 4)
+- [x] 2.2.0 linked from inside the home-screen app; photo, ideas, food (PR 5); the home-screen app updates itself (PR 6)
+- [x] 2.3.0 bottom bar, Menu and Add sheets, events ticked off, larger and darker text (PR 7)
+- [x] 2.3.1 Menu also in the header; the device check on Android 11 (PR 8)
+- [x] four versions (platforms.py: GATE PASS), profile (juw12/juw12 PR 28), portfolio (juw12/projects PR 166, sync-cards green), landing page (juw12.github.io PR 10)
+
+### Assumptions
+- Assumed: "the holiday based app made before" is Tagalong (found in Cairn), and the app in Gajian's Travel plans is an addition, not a replacement.
+- Assumed: "hard to see" is text size and contrast on a phone; "very less menu" is ways to get around on a phone.
+
+### Rubrics (frozen before each round)
+- R6 (2.2.0): C1 linking from the home-screen app, C2 a trip looks complete, C3 clear what is in sync, C4 craft at phone size.
+- R7 (2.3.0): C1 interactive, C2 easy to see, C3 menu, C4 craft.
+Gates: tests/bot.test.js, tests/smoke.py, tests/e2e.py, the flows against the bot's own code, Tilik as four phones light and dark.
+Judge: a separate model (opencode/nemotron-3.5-super-vl-free) on pictures of both versions; it sees only the pictures and the rubric.
+
+| round | change | gates | judge score | pairwise win | kept? | note |
+|---|---|---|---|---|---|---|
+| R6 v0 | 2.1.0 | 5/5 | 4.25 | - | baseline | no way to link in the home-screen app; Ideas, Places empty |
+| R6 1 | paste link, copy link, photo, ideas, food, best months | 5/5 | 7.75 | yes | kept | |
+| R6 2 | the link first on the home-screen app's first page | 5/5 | not judged | - | kept | the judge's first wish |
+| R7 v0 | 2.2.0 | 5/5 | 3.5, then 4.5 on a second reading | - | baseline | "not interactive, hard to see, very less menu" |
+| R7 1 | dock, Menu, Add, tick off, steppers and ways on the page, darker text | 5/5 | 7.0 | yes | kept | Tilik found a 16 px bar, a 2 px overflow, 40 px steppers: fixed |
+| R7 2 | text a size larger on a phone, a fade above the bar | 5/5 | 7.5 | yes | kept | e2e caught a 38 px tab at 320 px: fixed |
+
+Device check (GitHub runners, the released APK and a simulator build): v2.3.0 passed on Android 14, 15, 16 and the iPhone
+simulator; on Android 11 (WebView 83) 8 of 11, for two reasons in the check itself (it looked for the theme button that
+moved into the menu, and tapped the box around three buttons). 2.3.1 puts Menu in the header and the check taps the
+button; its run is in the Device check workflow.
+
+stop: done. Score R6 4.25 -> 7.75, R7 3.5 -> 7.5, gates 5/5, judged by a separate model. Never 10/10: the judge still
+asks for more room in the schedule rows and larger money lines.
