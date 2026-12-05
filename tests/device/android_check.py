@@ -129,14 +129,11 @@ def read_screen(name):
 
 
 def find(items, pattern):
-    """The item whose words are the pattern; where several hold it, the one with the fewest words.
-
-    An old WebView (Android 11 ships Chrome 83) also reports the box around a row of buttons, with the words of
-    all of them: a tap in the middle of that box can land between two buttons. The button itself is the shortest match.
-    """
     regex = re.compile(pattern, re.IGNORECASE)
-    matches = [item for item in items if regex.search(item["text"])]
-    return min(matches, key=lambda item: len(item["text"])) if matches else None
+    for item in items:
+        if regex.search(item["text"]):
+            return item
+    return None
 
 
 def wait_for(pattern, name, seconds=120):
@@ -183,16 +180,23 @@ def status_bar_bottom(window_dump, items, screen_height):
     return None, "not measured"
 
 
-HEADER_WORDS = re.compile(r"^\W{0,3}(tagalong|trips|passport|menu|dark|light|switch to (dark|light) theme)$", re.IGNORECASE)
+HEADER_WORD = r"(tagalong|trips|passport|menu|dark|light|switch to (dark|light) theme)"
+HEADER_WORDS = re.compile(r"^\W{0,3}(" + HEADER_WORD + r"\W{0,3})+$", re.IGNORECASE)
 
 
 def header_layout(items, bar_bottom, screen_height):
     """The app header (brand, Trips, Passport, theme button) must start below the status bar."""
-    header = [item for item in items if HEADER_WORDS.match(item["text"].strip()) and item["y"] < screen_height * 0.25]
+    # An item of the header: in the top quarter of the screen, a short line that holds one of the header's words.
+    # (A reading by OCR gives the whole header as one line, and may misread the small Menu pill beside the words.)
+    def of_header(item):
+        text = item["text"].strip()
+        return item["y"] < screen_height * 0.25 and len(text.split()) <= 6 and (HEADER_WORDS.match(text) or re.search(r"\b(tagalong|trips|passport|menu)\b", text, re.IGNORECASE))
+    header = [item for item in items if of_header(item)]
     seen_header = ", ".join(sorted({f"{item['text'].strip()}@{item['top']}" for item in header}))
     if bar_bottom is None:
         return False, f"status bar not measured; header: {seen_header}"
-    if len({item["text"].strip().lower() for item in header}) < 2:
+    # Two of the header's words at least, whether they come one to an item or several in one line ("Trips Passport").
+    if len({word.lower() for item in header for word in re.findall(r"tagalong|trips|passport|menu|dark|light", item["text"], re.IGNORECASE)}) < 2:
         return False, f"header not found on screen (status bar ends at {bar_bottom}px); saw: {seen_header}"
     highest = min(item["top"] for item in header)
     detail = f"status bar ends at {bar_bottom}px, header starts at {highest}px ({seen_header})"

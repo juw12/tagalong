@@ -618,3 +618,8 @@ button.bot-bar.big i { position: absolute; left: 0; top: 14px; height: 16px; }
 @media (max-width: 420px) {
   .tabs a { flex: 1 0 auto; min-width: 46px; }
 }
+
+/* A WebView from before 2020 (Android 11 ships Chrome 83) has no gap between things in a row: the buttons of the
+   first page stood glued together there. Here the space is margin, which every engine knows. */
+.hero .row, .page-head .row, .bot-strip .row, .bot-top .row { gap: 0; margin: -6px; }
+.hero .row > *, .page-head .row > *, .bot-strip .row > *, .bot-top .row > * { margin: 6px; }
