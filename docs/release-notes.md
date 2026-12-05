@@ -1,3 +1,8 @@
+Tagalong 2.3.1: Menu also at the top, and the check on Android 11.
+
+- The header has **Menu** on a phone too (2.3.0 had it only in the bar at the bottom).
+- The device check of 2.3.0 passed on Android 14, 15 and 16 and on the iPhone simulator, and failed 3 of 11 on Android 11 (WebView 83): the check looked for the theme button that 2.3.0 moved into the menu, and tapped the middle of the box around the three first-page buttons instead of the button. The app itself drew and ran there (seen in the run's pictures). The check now knows Menu and taps the button. Result of the run for 2.3.1: see the Device check workflow.
+
 Tagalong 2.3.0: a menu, things to tap, and text that is easier to see.
 
 **New**
