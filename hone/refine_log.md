@@ -371,3 +371,7 @@ button; its run is in the Device check workflow.
 
 stop: done. Score R6 4.25 -> 7.75, R7 3.5 -> 7.5, gates 5/5, judged by a separate model. Never 10/10: the judge still
 asks for more room in the schedule rows and larger money lines.
+
+Device check of v2.3.2 (run 47487735671): Android 11, 14, 15, 16 emulators and the iPhone simulator, all green. On the way:
+2.3.2 gives the button rows margins (WebView 83 has no flex gap), and the check reads the screen anew before its tap
+(a system box of the runner had covered the app on Android 14).
