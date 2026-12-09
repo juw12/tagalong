@@ -18,7 +18,7 @@
 #endif
 
 [Setup]
-AppId={{E81247BA-698B-569E-A6DE-E1E1C366EEFB}
+AppId={{7A12D010-793D-587D-9CF9-E10747F08CEE}
 AppName=Tagalong
 AppVersion={#AppVersion}
 AppVerName=Tagalong {#AppVersion}
